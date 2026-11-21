@@ -1,5 +1,6 @@
 // Logo de Match IA: un destello de cuatro puntas (curvas cóncavas entre las puntas) con una etiqueta "IA"
-// abajo a la derecha. Dibujo propio, en el color de acento del sitio. Decorativo: el nombre va siempre en texto.
+// abajo a la derecha. Dibujo propio, en el color de acento del sitio. Decorativo: el nombre va siempre en texto,
+// y por eso el "IA" de la etiqueta está dibujado y no escrito.
 export default function MatchIaMark({ className = "" }) {
   return (
     <svg viewBox="0 0 30 26" className={`match-mark ${className}`} aria-hidden="true" focusable="false">
@@ -8,7 +9,8 @@ export default function MatchIaMark({ className = "" }) {
       <path className="match-mark-star" opacity=".55"
             d="M21.5 1.5C21.8 3.5 23 4.7 25 5 23 5.3 21.8 6.5 21.5 8.5 21.2 6.5 20 5.3 18 5 20 4.7 21.2 3.5 21.5 1.5Z" />
       <rect className="match-mark-tag" x="15.5" y="15" width="13.5" height="10" rx="3.2" />
-      <text className="match-mark-text" x="22.25" y="22.4" textAnchor="middle">IA</text>
+      {/* "IA" dibujado con trazos (no es texto): no se suma al nombre del menú ni del título */}
+      <path className="match-mark-letters" d="M19.4 17.7v5M21.6 22.7l1.95-5 1.95 5M22.3 21h2.5" />
     </svg>
   );
 }
