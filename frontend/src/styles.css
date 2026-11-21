@@ -351,7 +351,7 @@ main { max-width: var(--wrap); margin: 0 auto; padding: 0 var(--gutter); min-hei
 .match-mark { display: block; flex: none; overflow: visible; }
 .match-mark-star, .match-mark-tag { fill: var(--accent); }
 .match-mark-tag { stroke: var(--bg); stroke-width: 1.6; paint-order: stroke; }
-.match-mark-text { fill: #fff; font: 700 6.4px/1 var(--font); letter-spacing: .02em; }
+.match-mark-letters { fill: none; stroke: #fff; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
 .nav-match { width: 22px; height: 19px; margin-right: 6px; }
 .match-title { display: flex; align-items: center; gap: .3em; }
 .match-title-mark { width: .9em; height: .78em; }
