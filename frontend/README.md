@@ -77,7 +77,7 @@ npm run build        # deja el sitio en dist/
 | Build Command | `npm run build` |
 | Output Directory | `dist` |
 | `VITE_API_URL` (Production) | la URL de la API en Azure |
-| `VITE_SOMMELIER_URL` (Production) | la URL del sommelier, cuando se publique |
+| `VITE_SOMMELIER_URL` (Production) | la URL de Match IA (el sommelier) en Azure, publicada el 2026-11-20. Sin ella, `/match-ia` muestra "Disponible pronto" |
 
 `vercel.json` (en esta carpeta) manda a `index.html` toda ruta que no sea un
 archivo. Las variables `VITE_*` quedan dentro del JavaScript publicado: solo
