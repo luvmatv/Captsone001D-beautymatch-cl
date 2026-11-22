@@ -77,8 +77,11 @@ Invoke-RestMethod https://beautymatch-sommelier.happyrock-538a1151.brazilsouth.a
 
 Si sigue fallando: portal de Azure → la Container App → **Revisiones y
 réplicas** (¿la revisión activa está *Running*?) y **Secuencia de registro**
-(*Log stream*). Si dice "Error de activación", revisar los sondeos y el
-puerto ([deploy_azure.md](deploy_azure.md#sondeos-en-el-puerto-80-problema-del-2026-11-20)).
+(*Log stream*). La secuencia de registro funciona sin Log Analytics, pero solo
+muestra algo si hay una réplica corriendo: si la revisión no arranca, sale
+vacía. Una revisión en "Error de activación" sin réplicas ni registros suele
+ser un sondeo o un puerto mal puesto
+([deploy_azure.md](deploy_azure.md#sondeos-en-el-puerto-80-problema-del-2026-11-20)).
 Para reiniciar: **Revisiones y réplicas** → la revisión activa → **Reiniciar**.
 
 **Vercel no publica.** En vercel.com → proyecto `beautymatch-cl` →
@@ -123,6 +126,13 @@ Siempre: rama → suite completa en verde → merge a `main` → push desde GitH
   6. **Borrar o deshabilitar el token.**
 - **Migraciones de base** (`database/NNN_*.sql`): respaldo primero, `--status`
   en `free` y aplicar en orden ([daily_run.md](daily_run.md#migraciones-pendientes)).
+  El respaldo usa el mismo método que el automático y respalda Neon
+  ([detalle](daily_run.md#respaldar-la-base)):
+
+  ```powershell
+  cd C:\BeautyMatch\prod
+  .venv\Scripts\python.exe -m src.manual_backup --label pre-migracion-009
+  ```
 
 ## 5. Límites y costos
 
@@ -131,7 +141,7 @@ Siempre: rama → suite completa en verde → merge a `main` → push desde GitH
 | Azure for Students | Crédito anual, sin tarjeta | Si se acaba el crédito o vence la suscripción, **todo lo de Azure se apaga**. Revisar saldo en el portal (*Cost Management*) una vez al mes. |
 | Container Apps | Cupo gratis mensual | Con escala a 0 alcanza de sobra. Una réplica siempre encendida no cabe: solo el día de la presentación ([cómo](deploy_azure.md#la-réplica-del-día-de-la-presentación-desde-el-portal)). |
 | Registro `bmapiregistry` (Standard) | Gratis **12 meses** desde su creación (30-10-2026) | Después cuesta ~US$20 al mes del crédito. Antes de oct-2027: decidir si se mantiene. |
-| Neon | Gratis: 5 GB/mes de transferencia, 100 h de cómputo, 0,5 GB de almacenamiento | Uso en la consola de Neon. La base pesa ~133 MB (nov-2026). Solo guarda 6 h de historial: los respaldos reales son los de `~\bm-backups` (últimos 14). |
+| Neon | Gratis: 5 GB/mes de transferencia, 100 h de cómputo, 0,5 GB de almacenamiento (verificar en la consola de Neon; los límites pueden cambiar) | Uso en la consola de Neon. La base pesa ~133 MB (nov-2026). Solo guarda 6 h de historial: los respaldos reales son los de `~\bm-backups` (los últimos 14 de las corridas, más los manuales). |
 | Vercel | Hobby (gratis, no comercial) | Nada en el uso normal. |
 | Gemini | Gratis (Google AI Studio) | Límite diario por modelo: si se agota, Match IA usa el siguiente de la lista. |
 

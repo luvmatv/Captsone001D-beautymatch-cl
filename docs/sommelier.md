@@ -1,15 +1,26 @@
-# Sommelier (agente de IA)
+# Sommelier (agente de IA): "Match IA" en el sitio
+
+En el sitio se llama **Match IA** (página `/match-ia`; `/sommelier` redirige
+ahí, desde el 2026-11-20). En el código, las variables de entorno y Azure sigue
+siendo "sommelier" (`src/sommelier`, `VITE_SOMMELIER_URL`, la Container App
+`beautymatch-sommelier`).
 
 Un chat que recomienda perfumes como lo haría un vendedor experto, y dice dónde
 comprarlos al mejor precio. Usa **Gemini** (plan gratuito de Google AI Studio)
 y lee el catálogo **solo a través de la API de BeautyMatch**, así que todo
 producto, precio y tienda que menciona sale de la base.
 
+En producción (desde el 2026-11-20):
+
 ```
-Frontend (5173) ──POST /chat──▶ Sommelier (8001) ──▶ Gemini
-                                     │
-                                     └──GET──▶ API (8000) ──▶ PostgreSQL bm-pg (5432)
+Vercel (beautymatch-cl) ──POST /chat──▶ beautymatch-sommelier (Azure, 8001) ──▶ Gemini
+                                              │
+                                              └──GET──▶ beautymatch-api (Azure, 8000) ──▶ Neon
 ```
+
+En desarrollo es lo mismo en local: el frontend en el puerto 5173, el
+sommelier en el 8001, la API en el 8000 y la base `bm-pg` (5432). Cómo se
+publica: [deploy_azure.md, "El sommelier"](deploy_azure.md#el-sommelier-segunda-container-app).
 
 ## Cómo funciona
 
@@ -58,7 +69,9 @@ pensar primero en perfumes concretos y buscarlos por nombre.
    otro modelo (Gemini rechaza esperas más cortas con un `400`). La API corta
    a los 45 s. En ambos casos
    `/chat` responde `503` con `Retry-After: 30` y el texto "El sommelier está
-   muy ocupado, intenta en un momento.", que el frontend muestra tal cual.
+   muy ocupado, intenta en un momento.". El frontend lo muestra con el nombre
+   del sitio: "Match IA está muy ocupado, intenta en un momento." (igual con
+   el texto de "no disponible"; `frontend/src/pages/Sommelier.jsx`).
    Antes (hasta el 2026-11-20) cada llamada esperaba 60 s con un reintento y
    una respuesta llegó a tardar más de 3 minutos.
 

@@ -17,7 +17,9 @@ Está pensada para correr una vez al día desde el Programador de tareas de Wind
 
 ## Programarla (una vez)
 
-1. Dejar la base arrancando sola:
+1. Dejar Docker arrancando solo. Con la base en Neon (producción, desde el
+   2026-10-27) Docker ya no es la base: su contenedor `bm-pg` solo presta el
+   `pg_dump` 17 para el respaldo de cada corrida. Con la base local, también es la base.
    - Docker Desktop → Settings → General → **Start Docker Desktop when you sign in**.
    - `docker update --restart unless-stopped bm-pg`
 2. Descargar el modelo de embeddings (~1 GB, con internet). Si ya corriste
@@ -80,8 +82,11 @@ sigue en curso a las 12:00, el reintento no encuentra todavía el fallo, o se
 topa con esa corrida (`SKIPPED`), y ese día no reintenta.
 
 **Qué tiene que estar encendido:** el computador con tu sesión iniciada (puede
-estar bloqueado) e internet, para los scrapers. Si Docker Desktop o `bm-pg`
-están apagados, la corrida intenta levantarlos y espera hasta 3 minutos. Si el
+estar bloqueado) e internet, para los scrapers y para Neon. Docker Desktop
+solo hace falta para el respaldo del final: si `bm-pg` está apagado, la
+corrida lo levanta en ese momento; si no puede, la corrida sigue y
+`summary.log` termina en `respaldo falló`. Con la base local, la corrida lo
+levanta al empezar y espera hasta 3 minutos. Si el
 computador estaba apagado a la hora programada, la tarea corre apenas se encienda.
 
 **Modelo de embeddings sin conexión:** la corrida carga el modelo desde el disco
@@ -382,18 +387,27 @@ escritura, así que nadie escribe durante el respaldo:
 - una corrida `SKIPPED` (sin red, otra corrida en curso) o con la base caída no
   respalda nada, y el reintento de las 12:00 tampoco.
 
-**A mano.** Antes de aplicar una migración o un cambio de riesgo, igual
-conviene un respaldo propio. Desde la raíz del proyecto:
+**A mano.** Antes de aplicar una migración o un cambio de riesgo conviene un
+respaldo propio. Se hace con el mismo método que el automático, sobre la base
+de `DATABASE_URL` (la de `.env`: en `C:\BeautyMatch\prod`, Neon). La URL no
+se escribe en el comando ni aparece en la salida:
 
 ```powershell
-New-Item -ItemType Directory -Force backups | Out-Null
-docker exec bm-pg pg_dump -U postgres -Fc -d beautymatch -f /tmp/beautymatch.dump
-docker cp bm-pg:/tmp/beautymatch.dump "backups\beautymatch_$(Get-Date -Format yyyyMMdd_HHmm).dump"
-docker exec bm-pg unlink /tmp/beautymatch.dump
+cd C:\BeautyMatch\prod
+.venv\Scripts\python.exe -m src.manual_backup --label pre-migracion-009
 ```
 
-- `pg_dump` toma una foto consistente aunque la API o una corrida estén usando la base.
-- El archivo queda fuera del contenedor: si se borra `bm-pg`, el respaldo sigue ahí.
+- `--label` dice para qué es (minúsculas, números y guiones). Quedan
+  `beautymatch_<fecha>_<hora>_<label>.dump` y su `.tables.zip` en
+  `~/bm-backups`. **No entran en la rotación** de los últimos 14: se borran a mano.
+- Toma primero el candado de escritura: si una corrida o una carga está
+  escribiendo, no hace nada y dice quién lo tiene (código 3). Así nadie
+  escribe entre el `.dump` y el `.tables.zip`.
+- Necesita Docker Desktop: el `pg_dump` 17 del contenedor `bm-pg` es el
+  cliente (lo enciende si está apagado). Tarda unos 15 s y lee ~25 MB de la
+  transferencia de Neon.
+- Para comprobarlo, restaurarlo en una base local nueva (abajo). Probado el
+  2026-11-21: las 8 tablas principales con las mismas filas que Neon.
 - Los `*.dump` están en `.gitignore`: no se suben al repositorio por error.
 
 ## Restaurar un respaldo

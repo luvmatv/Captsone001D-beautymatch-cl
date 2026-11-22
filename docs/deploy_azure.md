@@ -26,7 +26,7 @@ cargado usa ~780 MiB.
 | Variable | Valor | Por qué |
 |---|---|---|
 | `DATABASE_URL` | La URL **pooler** de Neon, como secreto `database-url` | La API solo lee: el pooler le sirve (la corrida diaria, en cambio, usa la directa). La URL de Neon ya trae `sslmode=require` |
-| `API_CORS_ORIGINS` | `http://localhost:3000,http://localhost:5173` | Por ahora; se agrega la URL del frontend real cuando exista |
+| `API_CORS_ORIGINS` | `https://beautymatch-cl.vercel.app,http://localhost:3000,http://localhost:5173` | El sitio publicado en Vercel (agregado el 2026-11-19) y el frontend en desarrollo. Las vistas previas de Vercel tienen otra URL y no reciben datos |
 | `API_POOL_MAX_SIZE` | `4` | Una sola réplica, pocas conexiones |
 
 Con `DATABASE_URL`, el pool no deja conexiones abiertas sin uso (mínimo 0,
@@ -169,10 +169,13 @@ y revisar `/healthz` en `ready`, `/products`, `/offers` y `/search/semantic`.
 1. Buscar `bmapiregistry` en la barra superior y abrir el *Container registry*.
 2. **Permisos del repositorio → Mapas de ámbito** (*Repository permissions →
    Scope maps*). El mapa `push-beautymatch-api` ya existe (creado el
-   2026-11-10): repositorio `beautymatch-api` con **content/write** y
-   **content/read** (docker necesita leer para subir), nada más. Si no está,
-   crearlo con **+ Agregar** con esos permisos.
-3. **Tokens → + Agregar**: nombre `push-api`, mapa `push-beautymatch-api`,
+   2026-11-10): repositorios `beautymatch-api` y `beautymatch-sommelier`
+   (este, desde el 2026-11-20) con **content/write** y **content/read**
+   (docker necesita leer para subir), nada más. Si no está, crearlo con
+   **+ Agregar** con esos permisos; para una imagen nueva de otro repositorio,
+   agregarlo al mapa con los mismos dos permisos.
+3. **Tokens → + Agregar**: un nombre temporal (p. ej. `push-api`; el mismo
+   token sirve para la API y para Match IA), mapa `push-beautymatch-api`,
    estado **Habilitado** → **Crear**.
 4. Abrir el token → junto a **password1**, **Generar**; si deja, vencimiento
    al día siguiente. La contraseña se muestra **una sola vez**: copiarla con su
@@ -232,8 +235,8 @@ El primer arranque con una imagen nueva puede pasar de 2 minutos.
 
 ### 7. Eliminar el token (dueño de la cuenta)
 
-**Tokens** → `push-api` → **Eliminar** (el 2026-11-10 se eliminó; también
-sirve **Deshabilitado**). El mapa de ámbito se deja para la próxima vez. La
+**Tokens** → el token del despliegue → **Eliminar** (también sirve
+**Deshabilitado**). Se crea uno por despliegue y se borra al terminar. El mapa de ámbito se deja para la próxima vez. La
 credencial que guardó `docker login` deja de servir sola; si se quiere
 borrar del PC: `docker logout bmapiregistry.azurecr.io`.
 

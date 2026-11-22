@@ -19,8 +19,9 @@ in between. The embeddings come back from the local cache or are recomputed
 (src/restore_backup.py, docs/daily_run.md "Restaurar un respaldo").
 
 Only files named beautymatch_daily_*.dump (and their .tables.zip) are rotated:
-backups made by hand before a change (beautymatch_<date>_pre-*.dump) are never
-deleted here. BACKUP_DIRECTORY is BM_BACKUP_DIR, by default ~/bm-backups.
+backups made by hand before a change (beautymatch_<date>_<label>.dump, made with
+`python -m src.manual_backup --label pre-<change>`, src/manual_backup.py) are
+never deleted here. BACKUP_DIRECTORY is BM_BACKUP_DIR, by default ~/bm-backups.
 
 Restore one into a scratch database first, never straight over the live one:
     python -m src.restore_backup <file.dump> --into beautymatch_restore
@@ -33,6 +34,7 @@ import io
 import json
 import logging
 import os
+import re
 import subprocess
 import zipfile
 from collections.abc import Callable, Sequence
@@ -66,6 +68,19 @@ def _run(command: Sequence[str]) -> subprocess.CompletedProcess:
 
 def backup_name(run_id: int, when: datetime) -> str:
     return f"{PREFIX}{when:%Y%m%d_%H%M}_run{run_id}.dump"
+
+
+LABEL = re.compile(r"[a-z0-9][a-z0-9-]{0,47}")
+
+
+def manual_name(label: str, when: datetime) -> str:
+    """beautymatch_<date>_<time>_<label>.dump: outside PREFIX, so rotate() never deletes it.
+
+    label: lowercase letters, digits and dashes (e.g. "pre-migracion-009"), at most 48.
+    """
+    if not LABEL.fullmatch(label) or label.startswith("daily"):
+        raise ValueError(f"invalid label {label!r}: use lowercase letters, digits and dashes, e.g. pre-migracion-009")
+    return f"beautymatch_{when:%Y%m%d_%H%M}_{label}.dump"
 
 
 # Tables whose data goes in the companion zip, without their embedding column.
@@ -150,15 +165,16 @@ def export_tables_from(database_url: str) -> Callable[[Path], dict]:
 def backup_database(run_id: int, *, docker: str, container: str, database: str,
                     directory: Path = BACKUP_DIRECTORY, keep: int = KEEP, runner: Runner = _run,
                     now: Callable[[], datetime] = lambda: datetime.now().astimezone(),
-                    tables: Callable[[Path], dict] | None = None) -> dict:
+                    tables: Callable[[Path], dict] | None = None, name: str | None = None) -> dict:
     """Dump, check, copy and rotate. Raises BackupFailed with what went wrong; nothing half-written is kept.
 
     database: the local database's name, or a remote database's URL (never logged: it has the password).
     tables: an export_tables function (export_tables_from): the dump then leaves out the data of
     EMBEDDING_TABLES and tables(path) writes them, without embeddings, to <name>.tables.zip.
     Without it, a complete dump as before.
+    name: the file name (manual_name for a backup by hand); by default backup_name(run_id, now()).
     """
-    name = backup_name(run_id, now())
+    name = name or backup_name(run_id, now())
     inside = f"/tmp/{name}"
     directory.mkdir(parents=True, exist_ok=True)
     target = directory / name

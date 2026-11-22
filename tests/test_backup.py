@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from src.backup import BackupFailed, backup_database, backup_name, dump_command, rotate, tables_file
+from src.backup import BackupFailed, backup_database, backup_name, dump_command, manual_name, rotate, tables_file
 
 WHEN = datetime(2026, 10, 20, 9, 16)
 
@@ -135,3 +135,25 @@ def test_a_new_backup_rotates_the_oldest(tmp_path) -> None:
                              runner=FakeDocker(), now=lambda: WHEN)
     assert report["deleted"] == ["beautymatch_daily_20261001_0915_run1.dump"]
     assert len(list(tmp_path.glob("beautymatch_daily_*.dump"))) == 14
+
+
+def test_a_manual_backup_is_named_by_its_label_and_never_rotated(tmp_path) -> None:
+    # python -m src.manual_backup --label pre-migracion-009: same method, its own name, outside the rotation
+    for day in range(1, 16):
+        (tmp_path / f"beautymatch_daily_202610{day:02d}_0916_run{day}.dump").write_bytes(b"PGDMP")
+    name = manual_name("pre-migracion-009", WHEN)
+    assert name == "beautymatch_20261020_0916_pre-migracion-009.dump"
+    docker = FakeDocker()
+    report = backup_database(0, docker="docker", container="bm-pg", database="beautymatch", directory=tmp_path,
+                             runner=docker, now=lambda: WHEN, name=name)
+    assert report["file"] == str(tmp_path / name) and (tmp_path / name).exists()
+    assert docker.commands[0][-2] == f"/tmp/{name}"
+    assert report["deleted"] == ["beautymatch_daily_20261001_0916_run1.dump"]   # only daily ones rotate
+    assert len(list(tmp_path.glob("beautymatch_daily_*.dump"))) == 14
+
+
+@pytest.mark.parametrize("label", ["", "Pre-Migracion", "pre migracion", "pre_migracion", "-pre", "daily-x",
+                                   "a" * 49, "../x"])
+def test_a_manual_label_must_be_lowercase_letters_digits_and_dashes(label) -> None:
+    with pytest.raises(ValueError):
+        manual_name(label, WHEN)
