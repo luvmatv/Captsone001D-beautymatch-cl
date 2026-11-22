@@ -40,23 +40,23 @@ function Range({ legend, minName, maxName, values, onChange, unit }) {
 export default function Filters({ values, lists, brands, onToggle, onChange, onClear }) {
   return (
     <form className="filters" onSubmit={(e) => e.preventDefault()} aria-label="Filtros">
-      {brands && (
-        <label className="filter-group">
-          <span className="legend">Marca</span>
-          <select value={values.brand ?? ""} onChange={(e) => onChange("brand", e.target.value)}>
-            <option value="">Todas las marcas</option>
-            {brands.map((b) => (
-              <option key={b.brand} value={b.brand}>{b.brand} ({b.products})</option>
-            ))}
-          </select>
-        </label>
-      )}
+      {/* Siempre en su lugar (desactivado mientras llegan las marcas): así los filtros de abajo no saltan */}
+      <label className="filter-group">
+        <span className="legend">Marca</span>
+        <select value={values.brand ?? ""} onChange={(e) => onChange("brand", e.target.value)} disabled={!brands}>
+          <option value="">{brands ? "Todas las marcas" : "Cargando marcas…"}</option>
+          {(brands ?? []).map((b) => (
+            <option key={b.brand} value={b.brand}>{b.brand} ({b.products})</option>
+          ))}
+        </select>
+      </label>
       <Range legend="Precio" minName="min_price" maxName="max_price" values={values} onChange={onChange} unit="CLP" />
       <CheckGroup legend="Para" name="gender" options={GENDERS} selected={lists.gender} onToggle={onToggle} />
       <CheckGroup legend="Concentración" name="concentration" options={CONCENTRATIONS} selected={lists.concentration} onToggle={onToggle} />
       <Range legend="Tamaño" minName="min_volume" maxName="max_volume" values={values} onChange={onChange} unit="ml" />
       <CheckGroup legend="Disponible en" name="store" options={STORES} selected={lists.store} onToggle={onToggle} />
-      <button type="button" className="btn-quiet" onClick={onClear}>Quitar filtros</button>
+      {/* en celular y tablet el panel tiene su propio "Limpiar filtros" al pie (Catalog.jsx) */}
+      <button type="button" className="btn-quiet filters-clear" onClick={onClear}>Quitar filtros</button>
     </form>
   );
 }

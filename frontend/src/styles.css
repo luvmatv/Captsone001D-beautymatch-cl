@@ -12,6 +12,7 @@
   --red: #B3261E;
   --font: "Geist", "Segoe UI", system-ui, sans-serif;
   --press: cubic-bezier(.23, 1, .32, 1);
+  --drawer: cubic-bezier(.32, .72, 0, 1);  /* paneles que suben desde abajo */
   --spring: cubic-bezier(.16, 1, .3, 1);  /* resorte amortiguado: rápido al inicio, sin rebote */
   --shadow: 0 1px 2px rgb(0 0 0 / .04), 0 12px 32px -12px rgb(0 0 0 / .16);
   --wrap: 1200px;
@@ -207,6 +208,9 @@ main { max-width: var(--wrap); margin: 0 auto; padding: 0 var(--gutter); min-hei
 .check { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; }
 .check input { width: 18px; height: 18px; accent-color: var(--ink); }
 .filters-toggle { display: none; }
+/* Panel de filtros: cabecera, pie y fondo solo existen como panel inferior (celular y tablet) */
+.sheet-head, .sheet-foot, .sheet-backdrop { display: none; }
+.btn-quiet:disabled { opacity: .45; cursor: default; }
 .results { padding-top: 20px; min-width: 0; }
 .results-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 28px; }
 .results-bar p { margin: 0; color: var(--muted); }
@@ -376,8 +380,32 @@ main { max-width: var(--wrap); margin: 0 auto; padding: 0 var(--gutter); min-hei
   .offers .tile:first-child { grid-column: span 2; grid-row: auto; }
   .offers .tile:first-child .tile-stage { min-height: 340px; }
   .catalog { grid-template-columns: 1fr; gap: 0; }
-  .sidebar { display: none; position: static; max-height: none; background: var(--stage); border-radius: 24px; padding: 20px; margin-top: 16px; }
-  .sidebar.open { display: block; }
+  /* Filtros en un panel que sube desde abajo, sobre los resultados. Solo transform y opacidad: lo de atrás no se mueve.
+     Abre en 340 ms y cierra más rápido (240 ms); visibility lo saca del foco y del lector de pantalla al cerrarse. */
+  .sidebar { position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; top: auto; display: flex; flex-direction: column;
+    max-height: 88vh; max-height: 88svh; padding: 0; margin: 0; overflow: hidden; background: var(--bg);
+    border-radius: 24px 24px 0 0; box-shadow: 0 -16px 40px -16px rgb(0 0 0 / .28);
+    transform: translateY(100%); visibility: hidden; transition: transform 240ms var(--drawer), visibility 0s linear 240ms; }
+  .sidebar.open { transform: none; visibility: visible; transition: transform 340ms var(--drawer), visibility 0s; }
+  .sheet-backdrop { display: block; position: fixed; inset: 0; z-index: 55; background: rgb(29 29 31 / .4);
+    opacity: 0; pointer-events: none; transition: opacity 240ms ease; }
+  .sheet-backdrop.open { opacity: 1; pointer-events: auto; transition-duration: 300ms; }
+  .sheet-head { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 14px 10px 8px 20px; }
+  .sheet-head::before { content: ""; position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px;
+    border-radius: 4px; background: #D1D1D6; }
+  .sheet-head h2 { margin: 0; font-size: 1.2rem; letter-spacing: -.02em; }
+  .sheet-close { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%;
+    background: transparent; color: var(--ink); cursor: pointer; transition: background-color 150ms ease, transform 160ms var(--press); }
+  .sheet-close:hover { background: var(--stage); }
+  .sheet-close:active { transform: scale(.94); }
+  .sheet-close svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  .sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 20px 24px; }
+  .sheet-foot { display: flex; gap: 10px; padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line); background: var(--bg); }
+  .sheet-foot .btn-quiet { flex: none; }
+  .sheet-show { flex: 1 1 auto; min-width: 0; }
+  .filters-clear { display: none; }
+  html.sheet-lock { overflow: hidden; }
   .filters-toggle { display: inline-flex; align-items: center; }
   .product { grid-template-columns: 1fr; gap: 0; }
   .product-stage { display: none; }
@@ -473,6 +501,7 @@ main { max-width: var(--wrap); margin: 0 auto; padding: 0 var(--gutter); min-hei
 }
 @media (prefers-reduced-motion: reduce) {
   .js [data-reveal] { opacity: 1; transform: none; transition: none; }
+  .sidebar, .sidebar.open, .sheet-backdrop, .sheet-backdrop.open { transition: none; }
   .js [data-fill] .bar-fill, .js [data-fill] .row-fill { transform: none; transition: none; }
   .route, .chat-msg, .chat-avatar, .chat-products .tile, .hero-stage > img, .zoom[open] .zoom-body, .wake-dot, .ghost-line, .ghost-text { animation: none; }
   .tile-stage, .tile-stage img, .btn, .link-arrow::after { transition: none; }
