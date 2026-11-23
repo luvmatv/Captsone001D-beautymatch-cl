@@ -29,6 +29,7 @@ from src.api.schemas import (
 )
 from src.pricing.list_price_checks import (
     DEFAULT_WINDOW_DAYS,
+    history_check_from_window,
     HistoryStatus,
     Offer,
     Reading,
@@ -367,15 +368,22 @@ def _reading(row: dict) -> Reading:
 # the price) and a price that is not stale, with its product; then every
 # current offer of those products that is not stale, for the market check (as
 # in GET /products/{id}/list-price-checks: a stale price is not a reference).
+# Only what the history check needs, for every discount; the names, links and photos (OFFER_DETAILS) and
+# the other stores' prices (PRODUCTS_OFFERS) are read only for the ~10 % that pass it (2026-11-23: Neon's
+# network transfer).
 DISCOUNTED_OFFERS = f"""
-SELECT cp.raw_listing_id, cp.product_id, p.canonical_name, f.brand, p.volume_ml, s.name AS store, rl.listing_url,
-       rl.image_url, cp.price, cp.list_price, cp.is_available, cp.scraped_at
+SELECT cp.raw_listing_id, cp.product_id, cp.price, cp.list_price, cp.is_available, cp.scraped_at
 FROM current_prices cp
 JOIN raw_listings rl ON rl.raw_listing_id = cp.raw_listing_id
-JOIN stores s ON s.store_id = cp.store_id
-JOIN products p ON p.product_id = cp.product_id
-JOIN fragrances f ON f.fragrance_id = p.fragrance_id
 WHERE cp.is_available AND cp.list_price > cp.price AND cp.scraped_at >= %s AND {RESOLVED}
+"""
+OFFER_DETAILS = """
+SELECT rl.raw_listing_id, p.canonical_name, f.brand, p.volume_ml, s.name AS store, rl.listing_url, rl.image_url
+FROM raw_listings rl
+JOIN stores s ON s.store_id = rl.store_id
+JOIN products p ON p.product_id = rl.product_id
+JOIN fragrances f ON f.fragrance_id = p.fragrance_id
+WHERE rl.raw_listing_id = ANY(%s)
 """
 PRODUCTS_OFFERS = f"""
 SELECT cp.raw_listing_id, cp.product_id, s.name AS store, rl.listing_url, cp.price, cp.list_price, cp.is_available,
@@ -384,6 +392,28 @@ FROM current_prices cp
 JOIN raw_listings rl ON rl.raw_listing_id = cp.raw_listing_id
 JOIN stores s ON s.store_id = cp.store_id
 WHERE cp.product_id = ANY(%s) AND cp.scraped_at >= %s AND {RESOLVED}
+"""
+# The window check_history needs, summarized by the database: one row per discounted listing instead of
+# every reading of its history (2026-11-23, on a copy: 0.3 MB instead of 8.4 MB per API cold start, the
+# largest share of Neon's network transfer). Same window as check_history: the window_days x 24 hours
+# before the current reading, both ends included (hours, not days: a day interval follows daylight saving
+# time). Undiscounted = no list price above the price (Reading.discounted), and only readings in stock.
+HISTORY_WINDOWS = """
+SELECT d.raw_listing_id,
+       count(*) AS points_in_window,
+       min(ph.scraped_at) AS observed_from,
+       count(*) FILTER (WHERE ph.is_available AND (ph.list_price IS NULL OR ph.list_price <= ph.price))
+           AS undiscounted_points,
+       (array_agg(ph.price ORDER BY ph.price DESC, ph.scraped_at DESC)
+           FILTER (WHERE ph.is_available AND (ph.list_price IS NULL OR ph.list_price <= ph.price)))[1]
+           AS reference_price,
+       (array_agg(ph.scraped_at ORDER BY ph.price DESC, ph.scraped_at DESC)
+           FILTER (WHERE ph.is_available AND (ph.list_price IS NULL OR ph.list_price <= ph.price)))[1]
+           AS reference_scraped_at
+FROM unnest(%(ids)s::uuid[], %(ends)s::timestamptz[]) AS d(raw_listing_id, end_at)
+JOIN price_history ph ON ph.raw_listing_id = d.raw_listing_id
+     AND ph.scraped_at >= d.end_at - %(days)s * interval '24 hours' AND ph.scraped_at <= d.end_at
+GROUP BY d.raw_listing_id
 """
 LATEST_READING = "SELECT max(scraped_at) AS latest FROM price_history"
 
@@ -504,21 +534,32 @@ class PostgresProductRepository:
         if cached and cached[0] == key:
             return cached[1]
         discounted = self.connection.execute(DISCOUNTED_OFFERS, (self.fresh_since,)).fetchall()
-        readings: dict[UUID, list[Reading]] = {}
-        for listing_id, group in groupby(self.connection.execute(
-                OFFER_READINGS, ([row["raw_listing_id"] for row in discounted],)).fetchall(),
-                key=lambda r: r["raw_listing_id"]):
-            readings[listing_id] = [_reading(r) for r in group]
+        windows = {row["raw_listing_id"]: row for row in self.connection.execute(HISTORY_WINDOWS, {
+            "ids": [row["raw_listing_id"] for row in discounted],
+            "ends": [row["scraped_at"] for row in discounted], "days": window_days}).fetchall()}
+        passed = []   # (row, history check) of the discounts the listing's own history supports
+        for row in discounted:
+            window = windows.get(row["raw_listing_id"]) or {}
+            history = history_check_from_window(
+                _reading(row), window.get("points_in_window", 0), window.get("observed_from"),
+                window.get("undiscounted_points", 0),
+                int(window["reference_price"]) if window.get("reference_price") is not None else None,
+                window.get("reference_scraped_at"))
+            if history.status is HistoryStatus.CONSISTENT:
+                passed.append((row, history))
+        details = {row["raw_listing_id"]: row for row in self.connection.execute(
+            OFFER_DETAILS, ([row["raw_listing_id"] for row, _ in passed],)).fetchall()}
         by_product: dict[UUID, list[Offer]] = {}
-        for row in self.connection.execute(PRODUCTS_OFFERS, (list({r["product_id"] for r in discounted}),
+        for row in self.connection.execute(PRODUCTS_OFFERS, (list({r["product_id"] for r, _ in passed}),
                                                              self.fresh_since)).fetchall():
             by_product.setdefault(row["product_id"], []).append(Offer(row["store"], row["listing_url"], _reading(row), ()))
         verified = []
-        for row in discounted:
-            offer = Offer(row["store"], row["listing_url"], _reading(row), tuple(readings.get(row["raw_listing_id"], ())))
-            history = check_history(offer, window_days)
-            if history.status is not HistoryStatus.CONSISTENT:
+        for price_row, history in passed:
+            detail = details.get(price_row["raw_listing_id"])
+            if detail is None:   # its product or fragrance row is gone: it was never listed (inner joins)
                 continue
+            row = {**price_row, **detail}
+            offer = Offer(row["store"], row["listing_url"], _reading(row), ())
             market = check_market(offer, by_product.get(row["product_id"], []))
             amount = int(row["list_price"]) - int(row["price"])
             verified.append(VerifiedOffer(

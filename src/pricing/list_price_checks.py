@@ -106,6 +106,25 @@ def check_history(offer: Offer, window_days: int = DEFAULT_WINDOW_DAYS) -> Histo
     return HistoryCheck(status, reference.price, reference.scraped_at, **counts)
 
 
+def history_check_from_window(current: Reading, points_in_window: int, observed_from: datetime | None,
+                              undiscounted_points: int, reference_price: int | None,
+                              reference_scraped_at: datetime | None) -> HistoryCheck:
+    """check_history from the window already summarized by the database (GET /offers, HISTORY_WINDOWS in
+    src/api/repositories/products.py): the same answer without reading every price of the window.
+
+    The summary is the window's reading count, first reading, undiscounted in-stock count, and the highest
+    of those prices with its latest reading (ties: the later one), as check_history computes them.
+    """
+    counts = {"observed_from": observed_from, "points_in_window": points_in_window,
+              "undiscounted_points": undiscounted_points}
+    if not current.discounted:
+        return HistoryCheck(HistoryStatus.NO_LIST_PRICE, None, None, **counts)
+    if not undiscounted_points or reference_price is None:
+        return HistoryCheck(HistoryStatus.INSUFFICIENT_DATA, None, None, **counts)
+    status = HistoryStatus.ABOVE_HISTORY if current.list_price > reference_price else HistoryStatus.CONSISTENT
+    return HistoryCheck(status, reference_price, reference_scraped_at, **counts)
+
+
 def check_market(offer: Offer, others: list[Offer]) -> MarketCheck:
     """Check 2 against the other stores' current offers of the same product.
 
