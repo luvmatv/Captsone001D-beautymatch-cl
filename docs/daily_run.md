@@ -385,7 +385,14 @@ escritura, así que nadie escribe durante el respaldo:
 - si falla, la corrida no cambia de estado, pero `summary.log` termina en
   `| respaldo falló: <motivo>`;
 - una corrida `SKIPPED` (sin red, otra corrida en curso) o con la base caída no
-  respalda nada, y el reintento de las 12:00 tampoco.
+  respalda nada, y el reintento de las 12:00 tampoco;
+- **se puede apagar** con `BM_DAILY_BACKUP=off` en el `.env` (o en el entorno);
+  `summary.log` dice entonces "respaldo omitido (BM_DAILY_BACKUP=off)" en cada
+  corrida. Se usa en un mes con poca transferencia de Neon (2026-11-23: 94 %):
+  el respaldo lee ~22 MB al día. Mientras está apagado, los precios siguen a
+  salvo con el último respaldo más los archivos de `artifacts/raw`, que una
+  corrida carga sola en una base restaurada. Para volver a encenderlo, borrar
+  la línea o poner `BM_DAILY_BACKUP=on`.
 
 **A mano.** Antes de aplicar una migración o un cambio de riesgo conviene un
 respaldo propio. Se hace con el mismo método que el automático, sobre la base
@@ -477,7 +484,7 @@ siguiente. Medido el 2026-11-16 con un contador de bytes sobre una copia local:
 | Emparejamiento | 46 MB (todos los vectores como texto) | solo el `md5` de cada vector y los vectores nuevos o cambiados, desde el caché local |
 | Respaldo `pg_dump` | 92 MB (69 MB eran embeddings) | sin embeddings |
 | Reintento de las 12:00 | ~139 MB (emparejaba y respaldaba aunque fallara) | sin respaldo, y sin emparejar si solo agrega precios |
-| API, `/offers` con el caché vacío | 7 MB por arranque en frío | igual (pendiente) |
+| API, `/offers` con el caché vacío | 7 MB por arranque en frío (10 MB el 2026-11-23, con Beauty Perfumes completo) | 0,73 MB desde el 2026-11-23: la base resume la ventana de cada oferta y solo envía los detalles de las que pasan el chequeo (mismo resultado, comparado sobre una copia) |
 
 **Caché de embeddings** (`src/matching/embedding_cache.py`): guarda cada
 vector leído, con el `md5` de su texto. Un vector del caché se usa solo si su

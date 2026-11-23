@@ -113,6 +113,15 @@ DB_CONTAINER = os.environ.get("BM_DB_CONTAINER", "bm-pg")
 RATE_LIMITED = "rate_limited"
 RATE_LIMIT_MARK = "429 Too Many Requests"
 RATE_LIMIT_RETRY_STORES = ("beautyperfumes",)
+# BM_DAILY_BACKUP=off (in the environment or ./.env) skips the backup at the end of the run; on by default.
+# For a month short of Neon network transfer (2026-11-23: 94 % of 5 GB): the backup reads ~22 MB a day.
+# The prices stay safe meanwhile: the last backup plus the scrape files in artifacts/raw, which a run
+# loads into a restored database by itself (backfill). summary.log says "respaldo omitido" every time.
+DAILY_BACKUP_SWITCH = "BM_DAILY_BACKUP"
+
+
+def daily_backup_enabled(environ=os.environ) -> bool:
+    return (environ.get(DAILY_BACKUP_SWITCH) or "on").strip().lower() not in {"off", "0", "no", "false"}
 # The scheduled task runs pythonw.exe (no console). Console programs started
 # from it would each open a window, so they are started with CREATE_NO_WINDOW.
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -875,9 +884,13 @@ def main() -> None:
     # The retry adds Beauty Perfumes' prices to a day the 09:00 run already backed up:
     # no backup of its own, and no matching unless the load changed a listing.
     retry = args.retry_rate_limited
+    backup_on = daily_backup_enabled()
+    if not retry and not backup_on:
+        summary_notes = [*(summary_notes or []), f"respaldo omitido ({DAILY_BACKUP_SWITCH}=off)"]
+        logger.info("backup skipped: %s=off", DAILY_BACKUP_SWITCH)
     try:
         status = run(connect, stores, skip_scrape=args.skip_scrape, network=wait_for_network,
-                     backup=None if retry else backup,
+                     backup=None if retry or not backup_on else backup,
                      scrape=lambda store: scrape_store(store, args.timeout), log_path=log_path,
                      summary_path=RUNS_DIRECTORY / "summary.log", summary_notes=summary_notes,
                      keep_priced_today=not args.replace_today, replace_today=args.replace_today,
