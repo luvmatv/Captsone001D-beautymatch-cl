@@ -3,6 +3,12 @@
 Guía corta para el equipo: qué corre solo, qué revisar cada día y qué hacer
 cuando algo falla. El detalle está en los documentos enlazados.
 
+> **Respaldo diario apagado desde el 23-11 por el límite de transferencia de Neon;
+> volver a encenderlo (quitar `BM_DAILY_BACKUP=off`) cuando se reinicie el ciclo.**
+> La línea está en `C:\BeautyMatch\prod\.env`, con un comentario. La fecha de
+> reinicio se ve en la consola de Neon (Billing). Mientras tanto, el último
+> respaldo es el de la corrida 106 (`~\bm-backups`, 23-11).
+
 ## 1. Qué corre solo y dónde
 
 | Pieza | Dónde | Cómo se mantiene |
@@ -30,6 +36,8 @@ y de las 12:00 ([por qué](daily_run.md#etiquetas-en-la-copia-de-producción)).
    puede tardar ~20 s mientras despierta la API.
 
 **Normal (no hacer nada):**
+- Mientras el respaldo esté apagado (ver la nota del inicio), cada línea termina en
+  `respaldo omitido (BM_DAILY_BACKUP=off)`.
 - `PARTIAL` porque Beauty Perfumes respondió `[rate_limited]` (429). A las
   12:00 se reintenta una vez; si vuelve a fallar, ese día queda sin sus precios.
 - Dreams Parfums `partial [all_pages]` con 1 o 2 productos menos que el total de la tienda.
