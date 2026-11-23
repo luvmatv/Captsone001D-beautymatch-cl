@@ -90,7 +90,9 @@ local con `npm run build` dentro de `frontend/`. Configuración del proyecto:
 [frontend/README.md, "Vercel"](../frontend/README.md#vercel-proyecto-beautymatch-cl).
 Si la página carga pero sin datos, falta el dominio en `API_CORS_ORIGINS` de la API.
 
-**Neon llega al límite.** El plan gratis trae 5 GB de transferencia al mes y
+**Neon llega al límite.** Primero lo más barato: apagar el respaldo diario con
+`BM_DAILY_BACKUP=off` en `C:\BeautyMatch\prod\.env` (~22 MB al día menos;
+[detalle](daily_run.md#respaldar-la-base)). El plan gratis trae 5 GB de transferencia al mes y
 100 horas de cómputo. Mirar el uso en console.neon.tech → el proyecto →
 **Usage**. Si se agota, Neon suspende la base hasta el ciclo siguiente: la
 API responde `503` y la corrida no carga, pero los scrapers guardan sus
