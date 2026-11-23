@@ -918,3 +918,11 @@ def test_beauty_perfumes_is_scraped_last(monkeypatch, tmp_path) -> None:
         daily_run.main()
     assert finished.value.code == 0
     assert seen["stores"][-1] == "beautyperfumes"   # the scheduled run passes no --stores
+
+
+@pytest.mark.parametrize("value, enabled", [(None, True), ("on", True), ("", True), ("off", False), ("OFF", False),
+                                            ("0", False), ("no", False), ("false", False)])
+def test_the_daily_backup_can_be_switched_off(value, enabled) -> None:
+    # BM_DAILY_BACKUP=off: no backup while Neon is short of network transfer (2026-11-23); on by default
+    environ = {} if value is None else {"BM_DAILY_BACKUP": value}
+    assert daily_run.daily_backup_enabled(environ) is enabled
