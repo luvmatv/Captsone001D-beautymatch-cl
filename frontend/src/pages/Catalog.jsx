@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
-import { SORTS } from "../format.js";
+import { SORTS, storeCount } from "../format.js";
 import { useApi } from "../useApi.js";
 import { apiFilters, useDebounced, useFilters } from "../useFilters.js";
 import Filters from "../components/Filters.jsx";
@@ -84,7 +84,7 @@ export default function Catalog() {
       <header className="page-head page-head-search">
         <div>
           <h1>Catálogo</h1>
-          <p className="page-lead">Precios de seis tiendas chilenas, leídos cada mañana.</p>
+          <p className="page-lead">Precios de {storeCount} tiendas chilenas, leídos cada mañana.</p>
         </div>
         <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); change("q", query.trim()); }}>
           <label htmlFor="q" className="sr-only">Buscar perfume o marca</label>

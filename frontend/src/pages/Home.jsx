@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api.js";
-import { bestImage, day, money, readOn, shortName, storeName } from "../format.js";
+import { bestImage, day, money, readOn, shortName, storeName, storeCount } from "../format.js";
 import { useApi } from "../useApi.js";
 import ProductCard, { ProductImage } from "../components/ProductCard.jsx";
 
@@ -95,7 +95,7 @@ function Hero({ product }) {
             {cheapest ? <>
               {stores > 1 ? `El mismo perfume en ${stores} tiendas. ` : ""}
               Lo más barato hoy: <strong className="hero-low num">{money(lowest)}</strong> en {storeName(cheapest.store)}.
-            </> : "Comparamos el mismo frasco en seis tiendas chilenas, cada mañana."}
+            </> : `Comparamos el mismo frasco en ${storeCount} tiendas chilenas, cada mañana.`}
           </p>
           <div className="hero-actions">
             <Link className="btn" to={`/producto/${product.product_id}`}>Ver la comparación</Link>
@@ -141,7 +141,7 @@ export default function Home() {
       {featured.data ? <Hero product={featured.data} /> : featured.loading ? <HeroWaiting /> : (
         <section className="hero hero-plain">
           <h1>¿Dónde está más barato tu perfume?</h1>
-          <p className="hero-sub">Comparamos el mismo frasco en seis tiendas chilenas, cada mañana.</p>
+          <p className="hero-sub">Comparamos el mismo frasco en {storeCount} tiendas chilenas, cada mañana.</p>
         </section>
       )}
 
@@ -182,7 +182,7 @@ export default function Home() {
 
       <section className="section how">
         <div data-reveal=""><h3>El mismo frasco, de verdad.</h3><p>Solo juntamos publicaciones con la misma fragancia, concentración, tamaño y presentación. Si hay dudas, no las juntamos.</p></div>
-        <div data-reveal=""><h3>Cada precio con su fecha.</h3><p>Leemos las seis tiendas cada mañana. Un precio de hace más de dos días va aparte y no cuenta como el más barato.</p></div>
+        <div data-reveal=""><h3>Cada precio con su fecha.</h3><p>Leemos las {storeCount} tiendas cada mañana. Un precio de hace más de dos días va aparte y no cuenta como el más barato.</p></div>
         <div data-reveal=""><h3>Descuentos revisados.</h3><p>Comparamos el precio tachado con lo que la tienda cobraba antes. Si falta historial, lo decimos.</p></div>
       </section>
     </div>

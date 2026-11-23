@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { api } from "./api.js";
+import { storeList } from "./format.js";
 import Header from "./components/Header.jsx";
 import Home from "./pages/Home.jsx";
 import Catalog from "./pages/Catalog.jsx";
@@ -99,7 +100,7 @@ export default function App() {
       </main>
       <footer className="site-footer">
         <p>
-          Comparamos precios de Preunic, Maicao, Salcobrand, Beauty Perfumes, dperfumes y Dreams Parfums.
+          Comparamos precios de {storeList}.
           Los leemos cada mañana: confirma el precio final en la tienda antes de comprar.
         </p>
         <p>Proyecto Capstone, Ingeniería en Informática, Duoc UC.</p>

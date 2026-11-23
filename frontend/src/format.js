@@ -28,6 +28,15 @@ export const STORES = {
 };
 export const storeName = (key) => STORES[key] ?? key;
 
+// Las tiendas que el sitio muestra son las de STORES: una tienda nueva entra aquí cuando su emparejamiento
+// está activo (hasta entonces la API no muestra sus precios). Los textos dicen el número y los nombres desde
+// esta lista, nunca escritos a mano.
+const NUMBER_WORDS = ["cero", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez"];
+export const STORE_COUNT = Object.keys(STORES).length;
+export const storeCount = NUMBER_WORDS[STORE_COUNT] ?? String(STORE_COUNT);   // "seis"
+const names = Object.values(STORES);
+export const storeList = names.length > 1 ? `${names.slice(0, -1).join(", ")} y ${names.at(-1)}` : names.join("");
+
 export const CONCENTRATIONS = {
   parfum: "Parfum",
   edp: "Eau de parfum",
