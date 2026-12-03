@@ -4,6 +4,18 @@
 
 Proyecto Capstone — Ingeniería en Informática, Duoc UC.
 
+**Sitio:** https://beautymatch-cl.vercel.app
+
+**Estado:** en producción, con corrida diaria a las 09:00 en las 6 tiendas.
+
+**Equipo**
+
+| Integrante | Rol |
+|---|---|
+| Matías Hernández | Match IA |
+| Lukas Rojas | Datos, base de datos y API |
+| Tomás Vallejos | Frontend |
+
 ## Descripción
 
 El mismo perfume se publica con nombres, formatos y descripciones distintas en
@@ -41,10 +53,23 @@ publicaciones son el mismo producto.
 
 - **Scraping:** Python + Playwright (Beauty Perfumes, dperfumes y Dreams Parfums, sin navegador: leen el JSON de Shopify y de WooCommerce, y el HTML del listado de Jumpseller)
 - **Normalización:** embeddings + reglas de negocio (marca, volumen, concentración, género, presentación)
-- **Base de datos:** PostgreSQL + pgvector
-- **API:** FastAPI, en una imagen Docker para Azure Container Apps ([docs/deploy_azure.md](docs/deploy_azure.md))
-- **Sommelier (agente de IA):** chat con Gemini que recomienda perfumes del catálogo usando la API como herramientas; `docker compose up` levanta la API (8000) y el sommelier (8001) ([docs/sommelier.md](docs/sommelier.md))
-- **Frontend:** React
+- **Embeddings:** modelo `intfloat/multilingual-e5-base` (se usa en el matching y en la búsqueda por descripción)
+- **Base de datos:** PostgreSQL 17 + pgvector
+- **API:** FastAPI, en una imagen Docker ([docs/deploy_azure.md](docs/deploy_azure.md))
+- **Match IA (módulo `src/sommelier`):** chat con Gemini que recomienda perfumes del catálogo usando la API como herramientas; `docker compose up` levanta la API (8000) y Match IA (8001) ([docs/sommelier.md](docs/sommelier.md))
+- **Frontend:** React 18 + Vite + React Router + Recharts ([frontend/README.md](frontend/README.md))
+
+### Dónde corre cada pieza
+
+| Pieza | Dónde |
+|---|---|
+| Corrida diaria (scrapers, carga, matching) | PC del equipo, Programador de tareas de Windows, 09:00 |
+| Base de datos | Neon (PostgreSQL 17 + pgvector) |
+| API | Azure Container Apps (`beautymatch-api`, Brazil South) |
+| Match IA | Azure Container Apps (`beautymatch-sommelier`) |
+| Sitio web | Vercel (https://beautymatch-cl.vercel.app) |
+
+Cómo se opera y qué revisar cada día: [docs/OPERACION.md](docs/OPERACION.md).
 
 ## Tiendas
 
@@ -105,7 +130,7 @@ python -m src.matching.pipeline          # crea/actualiza productos; --dry-run m
 
 ### Corrida diaria
 
-`python -m src.daily_run` hace todo en un solo comando: scrapea las cuatro
+`python -m src.daily_run` hace todo en un solo comando: scrapea las seis
 tiendas, carga los precios, calcula los embeddings nuevos y empareja. Cada
 corrida queda registrada en la base y en `artifacts/runs/summary.log`. Cómo
 programarla en el Programador de tareas de Windows, qué hacer si falla y cómo
@@ -150,9 +175,44 @@ veta, aunque las reglas digan otra cosa.
 python -m pytest
 ```
 
-Los tests de base de datos usan una base aparte, `beautymatch_test`, en el
-mismo servidor (ver [docs/api.md](docs/api.md)); nunca tocan `beautymatch`.
+La suite tiene 961 pruebas (`python -m pytest --collect-only -q`). Los tests
+de base de datos usan una base aparte, `beautymatch_test`, en el mismo
+servidor (ver [docs/api.md](docs/api.md)); nunca tocan `beautymatch`.
+
+**Precisión del matching**, medida contra etiquetas humanas:
+
+| Tiendas | Resultado | Fuente |
+|---|---|---|
+| Preunic, Maicao, Salcobrand y Beauty Perfumes | 482/482 matches automáticos correctos | [docs/matching_evaluation.md](docs/matching_evaluation.md) |
+| dperfumes | 99,2 % estimado (muestra de 78 pares) | [docs/known_data_issues.md](docs/known_data_issues.md#dperfumes) |
+| Dreams Parfums | 76/76 con las 4 tiendas originales; 53/53 con dperfumes | [docs/known_data_issues.md](docs/known_data_issues.md#dreams-parfums) |
 
 ## Metodología
 
 Desarrollo bajo Scrum, sprints de 2 semanas.
+
+## Documentación
+
+- [docs/OPERACION.md](docs/OPERACION.md): operar el sistema (qué corre solo, chequeo diario, qué hacer si algo falla)
+- [docs/daily_run.md](docs/daily_run.md): corrida diaria, respaldos y migraciones
+- [docs/api.md](docs/api.md): endpoints de la API, CORS y errores
+- [docs/deploy_azure.md](docs/deploy_azure.md): despliegue de la API y Match IA en Azure Container Apps
+- [docs/sommelier.md](docs/sommelier.md): Match IA (agente con Gemini)
+- [docs/matching_evaluation.md](docs/matching_evaluation.md): evaluación de la precisión del matching
+- [docs/known_data_issues.md](docs/known_data_issues.md): problemas conocidos en los datos de cada tienda
+- [docs/scraping/maicao-poc.md](docs/scraping/maicao-poc.md): prueba de concepto del scraper de Maicao
+- [docs/store_policies/README.md](docs/store_policies/README.md): políticas de las tiendas (términos y robots.txt), con copias de los de Beauty Perfumes ([términos](docs/store_policies/beautyperfumes_terminos_2026-11-02.txt), [robots.txt](docs/store_policies/beautyperfumes_robots_2026-11-02.txt))
+
+## Evidencias del curso
+
+- **Fase 1/Evidencias Individuales:** autoevaluación de competencias (1.1), diario de reflexión (1.2) y autoevaluación (1.3) de cada integrante
+- **Fase 1/Evidencias Grupales:** presentación de la idea de proyecto, formativa 1.4 y guía 1.5 (definición del proyecto)
+- **Fase 2/Evidencias Individuales:** diario de reflexión 2.1 de cada integrante
+- **Fase 2/Evidencias Grupales:** guías 2.4 (desarrollo del proyecto) y 2.6 (informe final)
+- **Fase 2/Evidencias Proyecto:** presentación del proyecto (PDF) y tres carpetas:
+  - *Evidencias de documentación:* índice y captura de la evaluación del emparejamiento (393 de 393)
+  - *Evidencias de sistema/Aplicación:* capturas de la corrida diaria, la API y el sitio
+  - *Evidencias de sistema/Base de datos:* DER con las tablas reales, captura de etiquetas y migraciones, e índice
+- **Fase 3/Evidencias Individuales:** diario de reflexión 3.1 de cada integrante
+- **Fase 3/Evidencias Grupales:** tercera evaluación (PDF) y presentación final del proyecto
+- **Fase 3/Evidencias Proyecto:** capturas del sitio publicado (ficha con historial de precios, búsqueda por descripción y vista móvil)
